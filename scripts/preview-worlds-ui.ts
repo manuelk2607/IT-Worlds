@@ -10,8 +10,9 @@ createServer(async(req,res)=>{
  const mode=new URL(req.headers.referer??'http://localhost').searchParams.get('preview');
  if(url.pathname==='/api/worlds/status'){
   json({enabled:mode!=='disabled',authenticated:mode==='active'||mode==='link'||mode==='linked',csrf:'visual-fixture-only',
-   accountState:mode==='linked'?'LINKED':'ACCOUNT_LINK_REQUIRED',linkEnabled:mode==='link',legacySignInAvailable:mode==='link'||mode==='transition'});return;
+   accountState:mode==='linked'?'LINKED':'ACCOUNT_LINK_REQUIRED',linkEnabled:mode==='link',legacySignInAvailable:mode==='link',legacyResetAvailable:mode!=='disabled'});return;
  }
+ if(url.pathname==='/api/auth/reset-password'&&req.method==='POST'&&mode==='reset'){json({status:true});return;}
  if(mode==='link'&&req.method==='POST'){
   if(url.pathname==='/api/worlds/link/prepare'){
    json({proof:'visual-fixture-only',worldsEmail:'worlds@example.invalid',localEmail:'it@example.invalid'});return;

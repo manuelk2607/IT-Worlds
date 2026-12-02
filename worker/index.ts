@@ -2,7 +2,7 @@ import { redirectToHttps } from '../src/lib/transport.ts';
 import {typingRequest} from './typing.ts';
 import {typingAccountsEnabled} from '../src/lib/release-features.ts';
 import { handleAuthProxyRequest } from '@neondatabase/auth/server';
-import {resolveIdentity,identityResponse,worldsRoute,worldsSessionEventKey} from './worlds-auth.ts';
+import {resolveIdentity,identityResponse,worldsRoute,worldsSessionEventKey,worldsLinkEnabled,legacyProofAvailable} from './worlds-auth.ts';
 import {cleanupWorldsAuth} from './worlds-maintenance.ts';
 import {worldsLinkRoute} from './worlds-link.ts';
 import {worldsProfileRoute} from './worlds-profile.ts';
@@ -134,8 +134,13 @@ export default {
       if (url.pathname.startsWith('/api/auth/')) {
         if(env.WORLDS_PILOT_ONLY)return json({error:'NOT_FOUND'},404);
         const path = url.pathname.slice('/api/auth/'.length);
-        if (path === 'sign-up/email' && env.WORLDS_AUTH_ENABLED === 'true') return json({error:'NOT_FOUND'},404);
         if (authMethods[path] !== request.method) return json({ error: 'NOT_FOUND' }, 404);
+        if (env.WORLDS_AUTH_ENABLED === 'true') {
+          if (path === 'sign-up/email' || (path === 'reset-password' && !worldsLinkEnabled(env))) return json({error:'NOT_FOUND'},404);
+          if (['get-session', 'sign-in/email', 'request-password-reset'].includes(path) && !await legacyProofAvailable(request,env)) {
+            return json({error:'NOT_FOUND'},404);
+          }
+        }
         return await authRequest(request, env, path);
       }
       return json({ error: 'NOT_FOUND' }, 404);

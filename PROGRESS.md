@@ -1,5 +1,22 @@
 # IT-Worlds – Fortschritt
 
+## Worlds-Anmeldung mit separatem Übernahmenachweis
+
+Im geprüften Stand öffnet ausschließlich eine Worlds-Sitzung den persönlichen
+Lernstand. Das alte IT-Worlds-Passwort dient nach der Worlds-Anmeldung als
+Nachweis für ein noch unverknüpftes Profil. Ein angeforderter Rücksetzlink
+funktioniert auch in einem anderen Browser. Die anschließende Übernahme
+fordert weiterhin eine frische Bestätigung beider Konten. Profil-IDs,
+Lernstände und die vorhandene Rücknahmemöglichkeit bleiben erhalten.
+
+141 Tests bestanden und 11 umgebungsabhängige Tests wurden übersprungen.
+Typprüfung, Build, SEO, Linkprüfung und Wrangler-Trockenlauf bestanden.
+Chromium bei 1440 px und WebKit bei 320 px prüften die Einstiege, die
+Übernahme per Tastatur und den Rücksetzdialog mit lokalen Testdaten in DE/EN.
+Die produktive Veröffentlichung steht aus. Der Upload benötigt den
+bestehenden Cloudflare-Zugang und die Datenbankverbindungen für die
+Releaseprüfung. Eine Schemamigration ist für diesen Stand entfällig.
+
 ## Rückweg zum Worlds Hub
 
 Der Link in der Fußzeile führt zur DE/EN-Startseite des Hubs. Lokal bestanden

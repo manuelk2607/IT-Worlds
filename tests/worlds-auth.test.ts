@@ -141,25 +141,21 @@ test('production self-service requires two fresh sessions and confirmation of th
  assert.equal((await worldsLinkRoute(request('confirm',{csrf,proof:review.proof}),settings,local()))?.status,409);
 });
 
-test('central sign-out checks the signature and fences linked native sessions by their original creation time',async t=>{
+test('central sign-out checks the signature and never falls back to native sessions',async t=>{
  const origin='https://app.test',issuer='https://identity.test',audience=origin+sessionRevocationPath;
  const pair=await crypto.subtle.generateKey('Ed25519',true,['sign','verify']);
  const {kty,crv,x}=await crypto.subtle.exportKey('jwk',pair.publicKey);
- const kid='fixture',subject='opaque-test-subject',id='9988225e-4a4a-42a0-96b7-170c292ca598',other='ad0ea58a-751c-4fb4-a32a-20799ab35a94';
+ const kid='fixture',subject='opaque-test-subject';
  const config={...env,WORLDS_AUTH_ENABLED:'true',WORLDS_ORIGIN:origin,WORLDS_ISSUER:issuer,WORLDS_CLIENT_ID:'test',
   WORLDS_HUB_SESSION_EVENT_JWK:JSON.stringify({kid,kty,crv,x})};
  const now=Date.now(),cutoff=Math.floor(now/1000)*1000-1000;
- let stored=0,writes=0;
+ let writes=0;
  t.mock.method(globalThis,'fetch',async(input:string|URL|Request,init?:RequestInit)=>{
   assert.equal(new URL(input instanceof Request?input.url:String(input)).hostname,'api.test');
   const {query,params}=JSON.parse(String(init?.body)) as {query:string;params:string[]};
-  if(query.includes('INSERT INTO public.worlds_session_revocations')||query.includes('INSERT INTO worlds_session_revocations')){
-   assert.deepEqual(params.slice(0,3),[issuer,subject,String(cutoff)]);writes++;stored=Math.max(stored,Number(params[2]));
-   return Response.json({fields:[],rows:[],rowCount:0});
-  }
-  assert.match(query,/worlds_native_session_allowed/);assert.equal(params[1],issuer);
-  const allowed=params[0]!==id||Number(params[2])>stored;
-  return Response.json({fields:[{name:'allowed',dataTypeID:16}],rows:[[allowed?'t':'f']],rowCount:1});
+  assert.match(query,/INSERT INTO (public\.)?worlds_session_revocations/);
+  assert.deepEqual(params.slice(0,3),[issuer,subject,String(cutoff)]);writes++;
+  return Response.json({fields:[],rows:[],rowCount:0});
  });
  const deliver=async(body:string,settings=config)=>{
   const response=await worldsRoute(new Request(audience,{method:'POST',headers:{'Content-Type':sessionEventContentType},body}),settings);
@@ -171,19 +167,13 @@ test('central sign-out checks the signature and fences linked native sessions by
  const previous=await signed('https://worlds-hub.maki26.workers.dev');
  assert.equal((await deliver(previous,{...config,WORLDS_HUB_SESSION_EVENT_JWK:'invalid'})).status,404);
  assert.equal((await deliver(await signed('https://wrong.test'))).status,400);assert.equal(writes,0);
- const native=(accountId:string,issuedAt:number,sessionUser=accountId)=>resolveIdentity(new Request(origin+'/api/session'),config,async()=>{
-  const dates={createdAt:new Date(issuedAt).toISOString(),updatedAt:new Date(now).toISOString()};
-  return Response.json({user:{id:accountId,name:'Existing',email:'fixture@example.test',...dates},session:{
-   id:'legacy-session',userId:sessionUser,expiresAt:new Date(now+60_000).toISOString(),...dates}});
+ const identity=()=>resolveIdentity(new Request(origin+'/api/session'),config,async()=>{
+  assert.fail('A legacy session cannot authenticate in Worlds mode');
  });
- assert.equal((await native(id,cutoff-1000) as {source:string}).source,'legacy');
+ assert.equal((await identity() as Response).status,401);
  assert.equal((await deliver(previous)).status,202);
  assert.equal((await deliver(previous)).status,202);assert.equal(writes,2);
- assert.equal((await native(id,cutoff-1000) as Response).status,401);
- assert.equal((await native(id,cutoff+999) as Response).status,401);
- assert.equal((await native(id,cutoff+1000) as {source:string}).source,'legacy');
- assert.equal((await native(other,cutoff-1000) as {source:string}).source,'legacy');
- assert.equal((await native(id,cutoff+1000,other) as Response).status,401);
+ assert.equal((await identity() as Response).status,401);
 });
 test('Worlds pilot is disabled without explicit configuration and never changes legacy identity',async()=>{
  assert.equal(worldsConfig(env),null);
@@ -214,7 +204,7 @@ test('production sign-in is independent of the explicit linking and revocation g
  const status=await (await worker.fetch(new Request(origin+'/api/worlds/status'),signIn)).json();
  assert.equal(status.enabled,true);
  assert.equal(status.linkEnabled,false);
- assert.equal(status.legacySignInAvailable,true);
+ assert.equal(status.legacySignInAvailable,false);
  for(const path of ['prepare','confirm']){
   const response=await worker.fetch(new Request(origin+'/api/worlds/link/'+path,{
    method:'POST',headers:{origin,'content-type':'application/json'},body:'{}',
@@ -229,18 +219,57 @@ test('production sign-in is independent of the explicit linking and revocation g
  const publicKey='{"kid":"fixture","kty":"OKP","crv":"Ed25519","x":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}';
  assert.equal(worldsConfig({...linking,WORLDS_HUB_SESSION_EVENT_JWK:publicKey})?.reauthEnabled,true);
 });
-test('transition offers the previous sign-in for existing accounts and rejects new local registrations',async t=>{
- const origin='https://app.test';
- const config={...env,WORLDS_AUTH_ENABLED:'true',WORLDS_ORIGIN:origin,WORLDS_ISSUER:'https://identity.test',WORLDS_CLIENT_ID:'test'};
- t.mock.method(globalThis,'fetch',async()=>{throw new Error('Unauthorized legacy registration must not contact the provider');});
- const status=async(settings:Env)=>await (await worker.fetch(new Request(origin+'/api/worlds/status'),settings)).json();
- assert.equal((await status(config)).legacySignInAvailable,true);
- assert.equal((await status({...config,WORLDS_PILOT_ONLY:true})).legacySignInAvailable,false);
- assert.equal((await status({...config,NEON_AUTH_BASE_URL:''})).legacySignInAvailable,false);
- const register=await worker.fetch(new Request(origin+'/api/auth/sign-up/email',{
-  method:'POST',headers:{origin,'content-type':'application/json'},body:'{}',
+test('Worlds sign-in is required for application access and the native password is only an ownership proof',async t=>{
+ const origin='https://app.test',issuer='https://identity.test',cookie='__Host-worlds-session='+'a'.repeat(43);
+ const config={...env,WORLDS_AUTH_ENABLED:'true',WORLDS_ORIGIN:origin,WORLDS_ISSUER:issuer,WORLDS_CLIENT_ID:'test',
+  WORLDS_LINK_ENABLED:'true',WORLDS_REAUTH_VERIFIED:'true',NEON_AUTH_COOKIE_SECRET:'test-cookie-secret-longer-than-thirty-two-characters'};
+ const nativeCalls:string[]=[];
+ let linked=false;
+ t.mock.method(globalThis,'fetch',async(input:RequestInfo|URL,init?:RequestInit)=>{
+  const url=new URL(input instanceof Request?input.url:String(input));
+  if(url.hostname==='legacy.test'){
+   nativeCalls.push(url.pathname);
+   return Response.json({status:true});
+  }
+  assert.equal(url.hostname,'api.test');
+  const body=JSON.parse(String(init?.body)) as {query?:string;queries?:{query:string}[]};
+  if(body.query?.includes('SELECT payload FROM public.worlds_auth_sessions')){
+   const payload={issuer,sub:'verified-worlds-subject',email:'worlds@example.invalid',csrf:'fixture-csrf',expires:Date.now()+60_000};
+   return Response.json({fields:[{name:'payload',dataTypeID:3802}],rows:[[JSON.stringify(payload)]]});
+  }
+  if(body.queries?.[1]?.query.includes('FROM public.learning_progress')){
+   const fields=[{name:'kind',dataTypeID:25},{name:'content_id',dataTypeID:25},{name:'completed',dataTypeID:16},
+    {name:'solved',dataTypeID:16},{name:'updated_at',dataTypeID:25}];
+   return Response.json({results:[{fields:[],rows:[]},{fields,rows:[['lesson','existing-lesson','t','f','2026-11-07T10:00:00Z']]}]});
+  }
+  assert.match(body.queries?.[1]?.query??'',/worlds_account_active/);
+  return Response.json({results:[{fields:[],rows:[]},{fields:[{name:'local_user_id',dataTypeID:2950},{name:'active',dataTypeID:16}],
+   rows:linked?[['10000000-0000-4000-8000-000000000001','t']]:[]}]});
+ });
+ const get=(path:string,binding='')=>worker.fetch(new Request(origin+path,{headers:{cookie:binding}}),config);
+ const post=(path:string,binding='')=>worker.fetch(new Request(origin+path,{
+  method:'POST',headers:{origin,cookie:binding,'content-type':'application/json'},body:JSON.stringify({email:'legacy@example.invalid',password:'fixture-only',token:'fixture-reset-token',newPassword:'fixture-only-password'}),
  }),config);
- assert.equal(register.status,404);
+ const status=async(binding='')=>(await get('/api/worlds/status',binding)).json();
+ assert.equal((await status()).legacySignInAvailable,false);
+ assert.equal((await status()).legacyResetAvailable,true);
+ for(const path of ['/api/session','/api/progress'])assert.equal((await get(path,'old-session=fixture')).status,401);
+ assert.equal((await get('/api/auth/get-session','old-session=fixture')).status,404);
+ for(const path of ['sign-up/email','sign-in/email','request-password-reset'])assert.equal((await post('/api/auth/'+path)).status,404);
+ assert.deepEqual(nativeCalls,[]);
+ assert.equal((await post('/api/auth/reset-password')).status,200);
+ assert.equal((await status(cookie)).legacySignInAvailable,true);
+ assert.equal((await post('/api/auth/sign-in/email',cookie)).status,200);
+ assert.equal((await get('/api/session',cookie+'; old-session=fixture')).status,403);
+ linked=true;
+ assert.equal((await status(cookie)).legacySignInAvailable,false);
+ assert.equal((await post('/api/auth/sign-in/email',cookie)).status,404);
+ const identity=await (await get('/api/session',cookie)).json();
+ assert.equal(identity.source,'worlds');
+ assert.equal(identity.user.id,'10000000-0000-4000-8000-000000000001');
+ const progress=await (await get('/api/progress',cookie)).json();
+ assert.deepEqual(progress.items.map(({contentId,completed}:{contentId:string;completed:boolean})=>[contentId,completed]),[['existing-lesson',true]]);
+ assert.deepEqual(nativeCalls,['/auth/reset-password','/auth/sign-in/email']);
 });
 test('a direct sign-in link retains rate limits, PKCE and host-only state without a local credential form',async t=>{
  const config={...env,WORLDS_AUTH_ENABLED:'true',WORLDS_ORIGIN:'https://app.test',WORLDS_ISSUER:'https://identity.test',WORLDS_CLIENT_ID:'test'};

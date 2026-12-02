@@ -19,20 +19,21 @@ if (params.has('token')) show('reset');
 if (params.has('error')) message.textContent = t('Dieser Link ist ungültig oder abgelaufen. Bitte fordere einen neuen an.', 'This link is invalid or expired. Please request a new one.');
 const [status] = await Promise.all([worldsStatusReady, learningReady]);
 const isWorldsMode = status?.enabled === true;
-const linking = isWorldsMode && status.authenticated === true &&
-  status.linkEnabled === true && status.accountState === 'ACCOUNT_LINK_REQUIRED';
-if (isWorldsMode && status.legacySignInAvailable === true) {
+const linking = isWorldsMode && status.legacySignInAvailable === true;
+const resetOnly = isWorldsMode && !linking && status.legacyResetAvailable === true && params.has('token');
+if (linking || resetOnly) {
   tabs.find(tab => tab.dataset.authTab === 'sign-up')!.hidden = true;
   legacySummary.hidden = false;
-  legacyGuide.hidden = false;
+  legacyGuide.hidden = resetOnly;
   legacyAccount.open = params.has('token') || params.has('error');
   legacyAccount.dataset.legacyAvailable = '';
 }
-if (status?.enabled === false || (isWorldsMode && status.legacySignInAvailable === true)) {
-  forms.forEach(form => {
-    form.querySelector<HTMLButtonElement>('[type=submit]')!.disabled = isWorldsMode && form.dataset.authForm === 'sign-up';
-  });
-}
+if (resetOnly) tabs.forEach(tab => tab.hidden = true);
+forms.forEach(form => {
+  const action = form.dataset.authForm;
+  form.querySelector<HTMLButtonElement>('[type=submit]')!.disabled = !(status?.enabled === false ||
+    (linking && action !== 'sign-up') || (resetOnly && action === 'reset'));
+});
 for (const form of forms) form.addEventListener('submit', async event => {
   event.preventDefault();
   const button = form.querySelector<HTMLButtonElement>('[type=submit]')!;
@@ -55,8 +56,17 @@ for (const form of forms) form.addEventListener('submit', async event => {
     if (action === 'forgot') { message.textContent = t('Falls ein Account existiert, wurde ein Link angefordert. Bitte prüfe auch deinen Spam-Ordner.', 'If an account exists, a reset link has been requested. Please also check your spam folder.'); return; }
     form.reset();
     if (action === 'reset') {
-      show('sign-in'); history.replaceState(null, '', pagePath('/konto/'));
-      message.textContent = t('Passwort gespeichert. Du kannst dich jetzt anmelden.', 'Password saved. You can now sign in.'); return;
+      if (resetOnly) {
+        form.hidden = true;
+        message.textContent = t('Passwort gespeichert. Melde dich mit Worlds an, um dein bisheriges Konto zu übernehmen.', 'Password saved. Sign in with Worlds to transfer your existing account.');
+      } else {
+        show('sign-in');
+        message.textContent = t('Passwort gespeichert. Du kannst dich jetzt anmelden.', 'Password saved. You can now sign in.');
+      }
+      const returnPath = new URL(location.href);
+      returnPath.searchParams.delete('token');
+      history.replaceState(null, '', returnPath.pathname + returnPath.search + returnPath.hash);
+      return;
     }
     if (linking) {
       message.textContent = t('Dein bisheriges Konto wurde bestätigt. Prüfe jetzt beide Konten weiter oben.', 'Your existing account has been verified. Review both accounts above.');

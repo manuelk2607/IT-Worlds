@@ -1,6 +1,7 @@
 import {neon} from '@neondatabase/serverless';
 import {PostgresAuthStore} from '@worlds-hub/auth/postgres-store';
-import {backchannelLogout,callback,logout,session,startLogin,startLoginLink,sameOrigin,readCookie,SESSION_COOKIE,type AuthConfig} from '@worlds-hub/auth';
+import type {Session} from '@worlds-hub/auth/store';
+import {backchannelLogout,callback,logout,session,startLogin,startLoginLink,sameOrigin,readCookie,type AuthConfig} from '@worlds-hub/auth';
 import {receiveSessionRevocation,sessionEventPublicKey,sessionRevocationPath} from '@worlds-hub/auth/session-revocation';
 import {takeAuthAttempt,type AuthAttempt} from './worlds-maintenance.ts';
 import {parseSessionData} from '@neondatabase/auth/server';
@@ -39,6 +40,22 @@ export function worldsConfig(env:Env):AuthConfig|null {
   algorithm:'EdDSA',reauthEnabled:worldsLinkEnabled(env),store:new PostgresAuthStore((text,values)=>sql.query(text,values),!!sessionEventKey),
   returnPaths:['/konto/','/en/konto/','/fortschritt/','/en/fortschritt/'],signedOutPaths:{de:'/konto/',en:'/en/konto/'}};
 }
+function linkAvailable(env:Env,central:Session|null,state:string|null){
+ const target=worldsLinkTarget(env);
+ return !!central&&state==='ACCOUNT_LINK_REQUIRED'&&worldsLinkEnabled(env)&&(!target||central.sub===target.subject);
+}
+async function accountState(central:Session|null,env:Env){
+ if(!central)return null;
+ const account=await resolveWorldsIdentity(central,env);
+ return account instanceof Response?(await account.json() as {error:string}).error:'LINKED';
+}
+export async function legacyProofAvailable(request:Request,env:Env){
+ if(!worldsLinkEnabled(env)||!env.NEON_AUTH_BASE_URL)return false;
+ const config=worldsConfig(env);
+ if(!config||new URL(request.url).origin!==config.origin)return false;
+ const central=await session(request,config);
+ return linkAvailable(env,central,await accountState(central,env));
+}
 export async function worldsRoute(request:Request,env:Env):Promise<Response|null>{
  const url=new URL(request.url);
  if(!url.pathname.startsWith('/auth/')&&url.pathname!=='/api/worlds/status')return null;
@@ -55,14 +72,13 @@ export async function worldsRoute(request:Request,env:Env):Promise<Response|null
   if(url.pathname==='/api/worlds/status'){
    if(request.method!=='GET')return reply({error:'METHOD_NOT_ALLOWED'},405);
    const central=await session(request,config);
-   const account=central?await resolveIdentity(request,env,async()=>reply({},401)):null;
-   const state=account instanceof Response?(await account.json() as {error:string}).error:account?'LINKED':null;
+   const state=await accountState(central,env);
    const target=worldsLinkTarget(env);
-   const linkEnabled=!!central&&state==='ACCOUNT_LINK_REQUIRED'&&worldsLinkEnabled(env)&&(!target||central.sub===target.subject);
-   const legacySignInAvailable=!!env.NEON_AUTH_BASE_URL&&!env.WORLDS_PILOT_ONLY&&
-    (!central||(linkEnabled&&state==='ACCOUNT_LINK_REQUIRED'));
+   const linkEnabled=linkAvailable(env,central,state);
+   const legacySignInAvailable=linkEnabled&&!!env.NEON_AUTH_BASE_URL;
+   const legacyResetAvailable=!!env.NEON_AUTH_BASE_URL&&worldsLinkEnabled(env);
    const profileCreationAvailable=worldsProfilesEnabled(env)&&state==='ACCOUNT_LINK_REQUIRED'&&(!target||central?.sub!==target.subject);
-   return reply({enabled:true,authenticated:!!central,accountState:state,csrf:central?.csrf,linkEnabled,legacySignInAvailable,
+   return reply({enabled:true,authenticated:!!central,accountState:state,csrf:central?.csrf,linkEnabled,legacySignInAvailable,legacyResetAvailable,
     ...(profileCreationAvailable?{profileCreationAvailable}:{})});
   }
   const linkStart=url.pathname==='/auth/start';
@@ -102,11 +118,7 @@ export async function worldsRoute(request:Request,env:Env):Promise<Response|null
   response.headers.set('X-Robots-Tag','noindex');return response;
  }catch{return reply({error:'WORLDS_AUTH_UNAVAILABLE'},503);}
 }
-export async function resolveIdentity(request:Request,env:Env,legacy:()=>Promise<Response>):Promise<AppIdentity|Response>{
- const config=worldsConfig(env);
- if(config&&(request.headers.get('cookie')??'').split(';').some(value=>value.trim().startsWith(SESSION_COOKIE+'='))){
-  if(new URL(request.url).origin!==config.origin)return reply({error:'INVALID_ORIGIN'},403);
-  const central=await session(request,config);if(!central)return reply({error:'UNAUTHENTICATED'},401);
+async function resolveWorldsIdentity(central:Session,env:Env):Promise<AppIdentity|Response>{
   const sql=neon(env.DATABASE_URL);
   // The verified issuer/sub are the only lookup keys; never email or browser IDs.
   // The restricted role cannot read the Auth directory. The narrow DB function
@@ -119,22 +131,18 @@ export async function resolveIdentity(request:Request,env:Env,legacy:()=>Promise
   if(typeof id!=='string')return reply({error:'ACCOUNT_LINK_REQUIRED'},403);
   if(rows[0]?.active!==true)return reply({error:'ACCOUNT_UNAVAILABLE'},403);
   return {user:{id,name:central.name??'',email:central.email??''},source:'worlds',csrf:central.csrf,cookies:[]};
+}
+export async function resolveIdentity(request:Request,env:Env,legacy:()=>Promise<Response>):Promise<AppIdentity|Response>{
+ const config=worldsConfig(env);
+ if(config){
+  if(new URL(request.url).origin!==config.origin)return reply({error:'INVALID_ORIGIN'},403);
+  const central=await session(request,config);
+  return central?resolveWorldsIdentity(central,env):reply({error:'UNAUTHENTICATED'},401);
  }
  if(env.WORLDS_PILOT_ONLY)return reply({error:'UNAUTHENTICATED'},401);
  const response=await legacy();if(!response.ok)return reply({error:'AUTH_UNAVAILABLE'},503);
  const parsed=parseSessionData(await response.json());
  if(!parsed.user||!parsed.session)return reply({error:'UNAUTHENTICATED'},401);
- if(config&&worldsSessionEventKey(env)){
-  const issuedAt=parsed.session.createdAt.getTime(),expiresAt=parsed.session.expiresAt.getTime(),now=Date.now();
-  if(new URL(request.url).origin!==config.origin||parsed.session.userId!==parsed.user.id||
-    !Number.isFinite(issuedAt)||issuedAt>now||!Number.isFinite(expiresAt)||expiresAt<=now)return reply({error:'UNAUTHENTICATED'},401);
-  // CAEP timestamps have second precision. Include all native sessions
-  // issued in the revocation second, even when their timestamps have milliseconds.
-  const issuedSecond=Math.floor(issuedAt/1000)*1000;
-  const sql=neon(env.DATABASE_URL);
-  const [result]=await sql`SELECT public.worlds_native_session_allowed(${parsed.user.id}::uuid,${config.issuer},${issuedSecond}::bigint) AS allowed`;
-  if(result?.allowed!==true)return reply({error:'UNAUTHENTICATED'},401);
- }
  return {user:{id:parsed.user.id,name:parsed.user.name,email:parsed.user.email},source:'legacy',cookies:response.headers.getSetCookie()};
 }
 export function identityResponse(identity:AppIdentity|Response){
