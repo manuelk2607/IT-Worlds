@@ -4,7 +4,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {verifyReleaseArtifact} from './release-artifact.ts';
-import {productionReleaseArgs,verifyActiveSessionReceiver,verifyWorldsProductionSchema} from './worlds-production.ts';
+import {productionReleaseArgs,verifyActiveSessionReceiver,verifyWorldsOnlySignIn,verifyWorldsProductionSchema} from './worlds-production.ts';
 import {parseWorldsLinkTarget} from '../worker/worlds-production.ts';
 const args=process.argv.slice(2);
 if(args.some(value=>!['--dry-run','--worlds-production','--enable-worlds-linking','--enable-worlds-profiles','--enable-worlds-self-service-linking'].includes(value)))throw new Error('Unsupported release argument');
@@ -55,7 +55,10 @@ try{
  if(deployment.error)throw deployment.error;if(deployment.status!==0)throw new Error('Wrangler release failed');
  if(!dryRun){
   console.log('Deployment completed; verifying public delivery.');
-  try{await verifyActiveSessionReceiver();node('scripts/seo-check.ts',['--live']);}
+  try{
+   await Promise.all([verifyActiveSessionReceiver(),verifyWorldsOnlySignIn()]);
+   node('scripts/seo-check.ts',['--live']);
+  }
   catch(error){keepArtifact=true;console.error(`Deployment completed, but public verification failed. Exact artifact retained: ${assets}`);throw error;}
  }
 }finally{

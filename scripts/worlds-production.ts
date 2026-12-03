@@ -3,6 +3,7 @@ import {readFile,readdir} from 'node:fs/promises';
 import {neon} from '@neondatabase/serverless';
 import {sessionEventContentType,sessionRevocationPath} from '@worlds-hub/auth/session-revocation';
 import {isITWorldsProductionDatabase,isITWorldsProductionMigrationDatabase,WORLDS_PRODUCTION_ORIGIN,WORLDS_PRODUCTION_ROLE,WORLDS_PRODUCTION_VARS} from '../worker/worlds-production.ts';
+import {auditFetch} from './audit-fetch.ts';
 
 const migrationNames=['003_worlds_identity_links.sql','004_worlds_auth_sessions.sql','005_worlds_auth_maintenance.sql','006_worlds_link_cleanup.sql','007_worlds_session_revocations.sql'] as const;
 
@@ -46,6 +47,21 @@ export async function verifyActiveSessionReceiver(){
  });
  if(response.status!==400||(await response.json() as {err?:unknown}).err!=='invalid_request'){
   throw new Error('The production Worlds session-event receiver is inactive.');
+ }
+}
+
+export async function verifyWorldsOnlySignIn(){
+ const options={cache:'no-store',redirect:'manual'} as const;
+ const [status,legacySession]=await Promise.all([
+  auditFetch(WORLDS_PRODUCTION_ORIGIN+'/api/worlds/status',options),
+  auditFetch(WORLDS_PRODUCTION_ORIGIN+'/api/auth/get-session',options),
+ ]);
+ const account=await status.json().catch(()=>null) as {
+  enabled?:boolean; authenticated?:boolean; legacySignInAvailable?:boolean; legacyResetAvailable?:boolean;
+ }|null;
+ if(status.status!==200||account?.enabled!==true||account.authenticated!==false||
+   account.legacySignInAvailable!==false||account.legacyResetAvailable!==true||legacySession.status!==404){
+  throw new Error('IT-Worlds did not confirm Worlds-only sign-in and the retained account recovery route.');
  }
 }
 

@@ -2,8 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile,readdir} from 'node:fs/promises';
-import {productionReleaseArgs,verifyWorldsProductionSchema} from '../scripts/worlds-production.ts';
-import {isITWorldsProductionDatabase,isITWorldsProductionMigrationDatabase,isITWorldsProductionTarget,WORLDS_PRODUCTION_VARS} from '../worker/worlds-production.ts';
+import {productionReleaseArgs,verifyWorldsOnlySignIn,verifyWorldsProductionSchema} from '../scripts/worlds-production.ts';
+import {isITWorldsProductionDatabase,isITWorldsProductionMigrationDatabase,isITWorldsProductionTarget,WORLDS_PRODUCTION_ORIGIN,WORLDS_PRODUCTION_VARS} from '../worker/worlds-production.ts';
 
 const database='postgresql://it_worlds_app@ep-broad-unit-baisjndz-pooler.c-8.eu-central-1.aws.neon.tech/IT-Worlds';
 const jwk='{"kid":"fixture","kty":"OKP","crv":"Ed25519","x":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}';
@@ -56,6 +56,29 @@ test('checking migration receipts requires a separate direct owner connection to
  for(const invalid of [undefined,database,owner,owner.replace('-pooler','').replace('/IT-Worlds','/neondb')]){
   assert.equal(isITWorldsProductionMigrationDatabase(invalid),false);
   await assert.rejects(verifyWorldsProductionSchema(database,invalid),/direct IT-Worlds production migration connection/);
+ }
+});
+
+test('release verification distinguishes Worlds-only sign-in from the previous production version',async t=>{
+ const status={enabled:true,authenticated:false,legacySignInAvailable:false,legacyResetAvailable:true};
+ let sessionStatus=404;
+ let body:unknown=status;
+ t.mock.method(globalThis,'fetch',async(input:RequestInfo|URL,init?:RequestInit)=>{
+  const url=new URL(String(input));
+  assert.equal(url.origin,WORLDS_PRODUCTION_ORIGIN);
+  assert.equal(init?.cache,'no-store');
+  assert.equal(init?.redirect,'manual');
+  if(url.pathname==='/api/worlds/status')return Response.json(body);
+  assert.equal(url.pathname,'/api/auth/get-session');
+  return Response.json(null,{status:sessionStatus});
+ });
+ await verifyWorldsOnlySignIn();
+ sessionStatus=200;
+ await assert.rejects(verifyWorldsOnlySignIn(),/Worlds-only sign-in/);
+ sessionStatus=404;
+ for(const staleStatus of [null,{...status,legacySignInAvailable:true},{...status,legacyResetAvailable:false}]){
+  body=staleStatus;
+  await assert.rejects(verifyWorldsOnlySignIn(),/Worlds-only sign-in/);
  }
 });
 

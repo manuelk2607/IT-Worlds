@@ -17,6 +17,14 @@ Die produktive Veröffentlichung steht aus. Der Upload benötigt den
 bestehenden Cloudflare-Zugang und die Datenbankverbindungen für die
 Releaseprüfung. Eine Schemamigration ist für diesen Stand entfällig.
 
+Der Upload prüft anschließend anonym, dass IT-Worlds die bisherige
+Anmeldung sperrt, den alten Sitzungsendpunkt mit HTTP 404 beantwortet und
+die Wiederherstellung bestehender Konten weiter anbietet. Ein Regressionstest
+und der lesende Abruf des bisherigen produktiven Workers bestätigen, dass
+die Prüfung den alten Stand abweist. 142 Tests bestanden, 11 übersprungen.
+Typprüfung, isolierter Build, SEO, interne Links und Wrangler-Trockenlauf
+bestanden. Es wurde kein Worker veröffentlicht.
+
 ## Rückweg zum Worlds Hub
 
 Der Link in der Fußzeile führt zur DE/EN-Startseite des Hubs. Lokal bestanden
