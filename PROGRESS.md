@@ -13,9 +13,8 @@ Lernstände und die vorhandene Rücknahmemöglichkeit bleiben erhalten.
 Typprüfung, Build, SEO, Linkprüfung und Wrangler-Trockenlauf bestanden.
 Chromium bei 1440 px und WebKit bei 320 px prüften die Einstiege, die
 Übernahme per Tastatur und den Rücksetzdialog mit lokalen Testdaten in DE/EN.
-Die produktive Veröffentlichung steht aus. Der Upload benötigt den
-bestehenden Cloudflare-Zugang und die Datenbankverbindungen für die
-Releaseprüfung. Eine Schemamigration ist für diesen Stand entfällig.
+Der Upload prüft mit den bestehenden Datenbankverbindungen Migrationen und
+Berechtigungen. Eine Schemamigration ist für diesen Stand entfällig.
 
 Der Upload prüft anschließend anonym, dass IT-Worlds die bisherige
 Anmeldung sperrt, den alten Sitzungsendpunkt mit HTTP 404 beantwortet und
@@ -23,7 +22,19 @@ die Wiederherstellung bestehender Konten weiter anbietet. Ein Regressionstest
 und der lesende Abruf des bisherigen produktiven Workers bestätigen, dass
 die Prüfung den alten Stand abweist. 142 Tests bestanden, 11 übersprungen.
 Typprüfung, isolierter Build, SEO, interne Links und Wrangler-Trockenlauf
-bestanden. Es wurde kein Worker veröffentlicht.
+bestanden. Die [GitHub-Prüfung](https://github.com/manuelk2607/IT-Worlds/actions/runs/47216156783)
+für `72f6f77` bestand.
+
+`72f6f77` läuft seit 03.12. als Worker `634a8044-9181-4a6a-b6fc-b0e70fcef7d9`
+zu 100 Prozent im Deployment `20c3af74-4de9-48a3-845e-296a177a688c`.
+Rücknahmeversion `829c21a6-f3fc-4249-9791-4a196195d212`. Vor dem Upload
+gab es keine aktive Sitzung eines unverknüpften Altprofils. Live bestätigt
+sind DE/EN-Anmeldestart mit PKCE, die erhaltene Kontowiederherstellung,
+der Abmeldeempfänger, der anonyme Zugriffsschutz und alle 528 öffentlichen
+Sitemap-Seiten. Die Datenbank enthält 17 Lernfortschrittszeilen, ein
+verknüpftes und ein unverknüpftes Altprofil. Der Inhaber des verknüpften
+Profils bestätigte nach der Umstellung alle drei bisherigen Lernfortschritte
+im Browser. Keine Datenbankmigration und keine neue Profilzuordnung.
 
 ## Rückweg zum Worlds Hub
 
