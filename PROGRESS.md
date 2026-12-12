@@ -10,6 +10,13 @@ WebKit bei 320, 375 und 430 px bestanden. 143 Tests bestanden, 11
 umgebungsabhängige Tests übersprungen. Typprüfung, Build, SEO, Links
 und Veröffentlichungstrockenlauf bestanden.
 
+`2600c05` läuft als Worker `bc0ef8e2-4985-40a2-98be-77be7ad1767b`.
+Rücknahmeversion `e367da79-f4ee-4098-a2e7-11a50fa1baf2`. Die
+öffentliche Browserprüfung bestätigte Profil-Einstieg, private Kontoseite
+und DE/EN-Anmeldelinks. Der Abmeldeempfänger und die
+[GitHub-Prüfung](https://github.com/manuelk2607/IT-Worlds/actions/runs/49034560968)
+bestanden. Keine Datenbankmigration.
+
 ## Zentrale Sprachpräferenz beim Worlds-Login, 12. Dezember 2026
 
 Nach Worlds-Login übernimmt der Worker die zentrale Sprache und öffnet
