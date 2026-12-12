@@ -5,7 +5,10 @@
 Nach Worlds-Login übernimmt der Worker die zentrale Sprache und öffnet
 die entsprechende Kontoseite. Bei Lernzielen bleiben Abschnitt, Query
 und Anker erhalten. Tests, Typprüfung, statischer Build und der
-Worker-Trockenlauf bestanden. Die produktive Prüfung steht aus.
+Worker-Trockenlauf bestanden. Commit `3c71f6c` läuft als Worker
+`e367da79-f4ee-4098-a2e7-11a50fa1baf2`. Rücknahmeversion
+`634a8044-9181-4a6a-b6fc-b0e70fcef7d9`. Beide Kontosprachen, die reine
+Worlds-Anmeldung und der Abmeldeempfänger bestanden live.
 
 ## Worlds-Anmeldung mit separatem Übernahmenachweis
 
