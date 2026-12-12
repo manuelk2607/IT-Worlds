@@ -9,7 +9,10 @@ import {worldsProfileRoute} from './worlds-profile.ts';
 import { neon } from '@neondatabase/serverless';
 import { isCorrectAnswer, parseProgressChange, type ProgressItem } from '../src/lib/progress.ts';
 
+import type {WorldsLocaleService} from '@worlds-hub/auth';
+
 export interface Env {
+  WORLDS_LOCALE?: WorldsLocaleService;
   ASSETS: { fetch(request: Request): Promise<Response> };
   DATABASE_URL: string;
   NEON_AUTH_BASE_URL: string;

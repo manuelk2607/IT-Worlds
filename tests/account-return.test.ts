@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {accountPath, allowAccountReturn, learningReturnPath, worldsLoginHref} from '../src/lib/account-return.ts';
+import { accountPath, allowAccountReturn, learningReturnPath, localizedAccountReturn, worldsLoginHref } from '../src/lib/account-return.ts';
 
 test('a lesson or quiz return preserves locale, selection and anchor through the account page',()=>{
   for (const destination of ['/themen/netzwerke/#einstiegsartikel', '/en/quiz/?frage=addressing&thema=network#quiz']) {
@@ -28,4 +28,13 @@ test('nested or external redirects, path escapes, callbacks and noncanonical par
   }
   assert.equal(allowAccountReturn('/konto/?next=%2Fquiz%2F&next=%2Flernen%2F','de'),null);
   assert.equal(allowAccountReturn('/en/konto/?next=%2Fquiz%2F','de'),null);
+});
+
+
+test('the central locale preserves the selected lesson, query and anchor',()=>{
+ const german=accountPath('de','/themen/typst/einfuehrung/?mode=practice#quiz');
+ const english=accountPath('en','/en/themen/typst/einfuehrung/?mode=practice#quiz');
+ assert.equal(localizedAccountReturn('en',german),english);
+ assert.equal(localizedAccountReturn('de',english),german);
+ assert.equal(localizedAccountReturn('en','/fortschritt/'),'/en/fortschritt/');
 });

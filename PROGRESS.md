@@ -1,5 +1,12 @@
 # IT-Worlds – Fortschritt
 
+## Zentrale Sprachpräferenz beim Worlds-Login, 12. Dezember 2026
+
+Nach Worlds-Login übernimmt der Worker die zentrale Sprache und öffnet
+die entsprechende Kontoseite. Bei Lernzielen bleiben Abschnitt, Query
+und Anker erhalten. Tests, Typprüfung, statischer Build und der
+Worker-Trockenlauf bestanden. Die produktive Prüfung steht aus.
+
 ## Worlds-Anmeldung mit separatem Übernahmenachweis
 
 Im geprüften Stand öffnet ausschließlich eine Worlds-Sitzung den persönlichen

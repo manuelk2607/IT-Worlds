@@ -5,6 +5,7 @@
   "workers_dev": true,
   "preview_urls": false,
   "keep_vars": true,
+  "services": [{"binding":"WORLDS_LOCALE","service":"worlds-hub","entrypoint":"WorldsLocale"}],
   "assets": {
     "directory": "./dist",
     "html_handling": "auto-trailing-slash",

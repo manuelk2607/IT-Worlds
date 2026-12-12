@@ -14,6 +14,17 @@ export function accountPath(locale: Locale, next: string | null) {
   return destination ? path + '?' + new URLSearchParams({ next: destination }) : path;
 }
 
+export function localizedAccountReturn(locale: Locale, next: string) {
+  const previous = next.startsWith('/en/') ? 'en' : 'de';
+  const account = allowAccountReturn(next, previous);
+  if (account) {
+    const destination = new URLSearchParams(account.split('?')[1]).get('next');
+    const path = destination?.startsWith('/en/') ? destination.slice(3) : destination;
+    return accountPath(locale, path ? localePath(locale, path) : null);
+  }
+  return localePath(locale, previous === 'en' ? next.slice(3) : next);
+}
+
 export function worldsLoginHref(locale: Locale, next: string | null, reauth = false) {
   const params = new URLSearchParams({ next: accountPath(locale, next), ui_locales: locale });
   if (reauth) params.set('reauth', '1');

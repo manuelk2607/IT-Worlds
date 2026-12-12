@@ -7,7 +7,7 @@ import {takeAuthAttempt,type AuthAttempt} from './worlds-maintenance.ts';
 import {parseSessionData} from '@neondatabase/auth/server';
 import type {Env} from './index.ts';
 import {isITWorldsProductionTarget,parseWorldsLinkTarget,WORLDS_PRODUCTION_ORIGIN} from './worlds-production.ts';
-import {accountPath,allowAccountReturn} from '../src/lib/account-return.ts';
+import {accountPath,allowAccountReturn,localizedAccountReturn} from '../src/lib/account-return.ts';
 
 export interface AppIdentity {user:{id:string;name:string;email:string};source:'legacy'|'worlds';csrf?:string;cookies:string[]}
 export const worldsReply=(body:unknown,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Robots-Tag':'noindex','X-Content-Type-Options':'nosniff'}});
@@ -38,6 +38,7 @@ export function worldsConfig(env:Env):AuthConfig|null {
  const sql=neon(env.DATABASE_URL);
  return {origin:origin.origin,issuer:env.WORLDS_ISSUER,clientId:env.WORLDS_CLIENT_ID,resource:env.WORLDS_RESOURCE,
   algorithm:'EdDSA',reauthEnabled:worldsLinkEnabled(env),store:new PostgresAuthStore((text,values)=>sql.query(text,values),!!sessionEventKey),
+  localePreference:env.WORLDS_LOCALE&&{service:env.WORLDS_LOCALE,returnPath:localizedAccountReturn},
   returnPaths:['/konto/','/en/konto/','/fortschritt/','/en/fortschritt/'],signedOutPaths:{de:'/konto/',en:'/en/konto/'}};
 }
 function linkAvailable(env:Env,central:Session|null,state:string|null){
