@@ -4,18 +4,18 @@ import { translate, localePath, type Locale } from '../lib/locale';
 interface Props { locale?: Locale }
 const locale: Locale = Astro.props.locale ?? 'de';
 const t = translate(locale);
+const hubAccount = `https://worlds-hub.maki26.workers.dev${locale === 'en' ? '/en/account' : '/konto'}`;
 ---
-<Layout locale={locale} title={t('Mein Account', 'My account')}>
+<Layout locale={locale} title={t('Dein Profil', 'Your profile')}>
   <section class="container page-top page-intro">
-    <p class="eyebrow">{t('DEIN WEG. DEIN LERNSTAND.', 'YOUR JOURNEY. YOUR PROGRESS.')}</p>
-    <h1>{t('Deine Neugier.', 'Your curiosity.')}<br /><span>{t('Dein Fortschritt.', 'Your progress.')}</span></h1>
-    <p class="page-lead">{t('Mit einem freiwilligen Account behältst du gelesene Einstiege und bearbeitete Fragen im Blick – auch auf anderen Geräten. Alle Inhalte bleiben ohne Anmeldung zugänglich.', 'An optional account keeps track of introductions you have read and questions you have practised, across devices. All content remains accessible without signing in.')}</p>
+    <h1>{t('Dein Profil', 'Your profile')}</h1>
   </section>
   <section class="container narrow account-section" data-auth-configuration-pending>
     <div class="account-panel" data-worlds-panel hidden>
-      <h2>Worlds Hub</h2>
-      <p>{t('Verwende deine zentrale Worlds-Identität. Dein bisheriger IT-Worlds-Account und Lernstand bleiben erhalten.', 'Use your central Worlds identity. Your existing IT-Worlds account and learning record are preserved.')}</p>
+      <h2>{t('Dein Worlds-Konto', 'Your Worlds account')}</h2>
+      <p>{t('Name, E-Mail und Passwort verwaltest du zentral im Worlds Hub. Dein Lernstand bleibt bei IT-Worlds.', 'Manage your name, email and password in Worlds Hub. Your learning progress stays in IT-Worlds.')}</p>
       <a class="button primary" href={`/auth/start?next=${encodeURIComponent(localePath(locale,'/konto/'))}&ui_locales=${locale}`} data-worlds-login>{t('Mit Worlds anmelden', 'Sign in with Worlds')}</a>
+      <a class="button primary" href={hubAccount} data-worlds-manage hidden>{t('Konto im Worlds Hub verwalten', 'Manage account in Worlds Hub')}</a>
       <p data-worlds-message role="status"></p>
       <form data-worlds-create-profile hidden>
         <p>{t('Neu bei IT-Worlds? Erstelle ein Lernprofil, um deinen Fortschritt zu speichern. Wenn du schon einen Lernstand hast, nutze die Übernahme deines bisherigen Kontos.', 'New to IT-Worlds? Create a learning profile to save your progress. If you already have a learning record, use the existing account migration.')}</p>

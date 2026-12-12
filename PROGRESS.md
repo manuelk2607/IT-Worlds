@@ -1,5 +1,15 @@
 # IT-Worlds – Fortschritt
 
+## Profil-Einstieg nach Sprachwelten-Vorbild, 12. Dezember 2026
+
+Der Profilknopf mit Personensymbol bleibt auch mobil in der Kopfzeile.
+Er führt zum Profil mit zentraler Kontoverwaltung und direktem Zugang zum
+Lernstand. Für Gäste bleibt der Worlds-Anmeldestart mit Rücksprung zum Inhalt
+erhalten. Prüfungen in DE/EN mit Testdaten in Chromium bei 1440 px und
+WebKit bei 320, 375 und 430 px bestanden. 143 Tests bestanden, 11
+umgebungsabhängige Tests übersprungen. Typprüfung, Build, SEO, Links
+und Veröffentlichungstrockenlauf bestanden.
+
 ## Zentrale Sprachpräferenz beim Worlds-Login, 12. Dezember 2026
 
 Nach Worlds-Login übernimmt der Worker die zentrale Sprache und öffnet

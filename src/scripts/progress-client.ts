@@ -24,10 +24,16 @@ const controls = [...document.querySelectorAll<HTMLElement>('[data-progress-cont
 const itemFor = (kind: string | undefined, id: string | undefined) => learningState.items.find(item => item.kind === kind && item.contentId === id);
 function render() {
   document.querySelectorAll<HTMLAnchorElement>('[data-account-link]').forEach(link => {
-    link.textContent = learningState.user ? t('Mein Lernstand', 'My progress') : t('Anmelden', 'Sign in');
-    const next=location.pathname===pagePath('/konto/')?new URLSearchParams(location.search).get('next')
+    const signedIn = !!(learningState.user || worldsStatus?.authenticated);
+    link.querySelector('span')!.textContent = signedIn ? t('Profil', 'Profile') : t('Anmelden', 'Sign in');
+    link.classList.toggle('is-sign-in', !signedIn);
+    const profilePath = pagePath('/konto/');
+    const onProfile = location.pathname === profilePath;
+    if (signedIn && onProfile) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+    const next=onProfile?new URLSearchParams(location.search).get('next')
       :location.pathname+location.search+location.hash;
-    link.href = learningState.user ? pagePath('/fortschritt/')
+    link.href = signedIn ? profilePath
       :worldsStatus?.enabled&&!worldsStatus.authenticated?worldsLoginHref(locale,next):accountPath(locale,next);
   });
   document.querySelectorAll<HTMLElement>('[data-signed-in]').forEach(element => element.hidden = !learningState.user);

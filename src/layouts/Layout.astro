@@ -113,9 +113,12 @@ const nav = [
             <span>{t("Suchen", "Search")}</span>
             <kbd aria-hidden="true">/</kbd>
           </button>
-          <a href={localePath(locale, "/konto/")} class="header-cta" data-account-link>{t("Anmelden", "Sign in")}</a>
           <a class="locale-switch" href={switchLocalePath(Astro.url.pathname)} data-language-switch hreflang={locale === "de" ? "en" : "de"} lang={locale === "de" ? "en" : "de"} aria-label={t("Switch to English", "Zu Deutsch wechseln")}>{locale === "de" ? "EN" : "DE"}</a>
           <button class="theme-toggle icon-button" data-theme-toggle aria-label={t("Dunkles Design aktivieren", "Switch to dark mode")} aria-pressed="false"><span data-theme-icon aria-hidden="true">◐</span></button>
+          <a href={localePath(locale, "/konto/")} class="profile-link is-sign-in" data-account-link>
+            <Icon name="user" size={16} />
+            <span>{t("Anmelden", "Sign in")}</span>
+          </a>
           <button
             class="mobile-menu-button"
             aria-label={t("Menü öffnen", "Open menu")}
@@ -138,7 +141,6 @@ const nav = [
       <a href={localePath(locale, "/lernen/")}>{t("Hilfe beim Einstieg", "Help getting started")}</a>
       <a href={localePath(locale, "/quellen/")}>{t("Quellen & Qualität", "Sources & quality")}</a>
       <a href={localePath(locale, "/fortschritt/")}>{t("Mein Lernstand", "My progress")}</a>
-        <a href={localePath(locale, "/konto/")}>{t("Mein Account", "My account")}</a>
       </nav>
     </header>
     <main id="inhalt">

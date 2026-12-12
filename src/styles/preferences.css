@@ -52,7 +52,7 @@ html[data-theme="dark"] .color-red { --accent: #f1ada6; --soft: #472f35; --deep:
 html[data-theme="dark"] .color-slate { --accent: #bdcce3; --soft: #2b384c; --deep: #37465e; }
 html[data-theme="dark"] .site-header { background: #0f1523f5; }
 html[data-theme="dark"] :is(.secondary, .light, .map-node, .topic-card, .path-card, .trust-book, .topic-page-header .topic-tags > span, .curriculum-level, .sidebar-note, .source-count, .source-card, .quiz-controls select, .quiz-shell, .search-field, .topic-search) { background: var(--white); }
-html[data-theme="dark"] :is(.primary, .header-cta) { background: #3555d6; color: #fff; }
+html[data-theme="dark"] .primary { background: #3555d6; color: #fff; }
 html[data-theme="dark"] .primary:hover { background: #4565e6; }
 html[data-theme="dark"] .map-center { background: radial-gradient(circle at 30% 20%, #2b3a57, #192338); border-color: var(--line); box-shadow: 0 12px 60px #0004; }
 html[data-theme="dark"] :is(.orbit, .map-connections circle) { border-color: var(--line); stroke: var(--line); }
@@ -73,7 +73,12 @@ html[data-theme="dark"] .code-example { border: 1px solid var(--line); }
 html[data-theme="dark"] ::selection { background: #425a9a; color: #fff; }
 @media (max-width: 1240px) { .search-trigger span, .search-trigger kbd { display: none; } .desktop-nav { gap: 19px; } .header-actions { gap: 8px; } }
 @media (max-width: 700px) { .progress-stats { gap: 10px; } .progress-stats article { padding: 16px; } .progress-stats strong { font-size: 1.5rem; } .progress-columns { grid-template-columns: 1fr; } .account-panel { padding: 22px; } }
-@media (max-width: 480px) { .header-inner { gap: 8px; } .header-actions { gap: 3px; } .header-cta { display: none; } .progress-stats { grid-template-columns: 1fr; } .progress-stats article { display: flex; align-items: center; gap: 16px; } .progress-welcome { flex-wrap: wrap; } }
+@media (max-width: 480px) { .header-inner { gap: 8px; } .header-actions { gap: 3px; } .progress-stats { grid-template-columns: 1fr; } .progress-stats article { display: flex; align-items: center; gap: 16px; } .progress-welcome { flex-wrap: wrap; } }
+@media (max-width: 360px) {
+  .site-header { height: auto; }
+  .header-inner { display: grid; gap: 6px; padding-block: 8px; }
+  .header-actions { justify-content: flex-end; flex-wrap: wrap; }
+}
 .dashboard-filters { display:flex;flex-wrap:wrap;gap:20px;align-items:end;margin-block:24px; }
 .dashboard-filters label { display:grid;gap:7px;font-weight:600; }
 .dashboard-filters select { max-width:100%;padding:12px;border:1px solid var(--line);border-radius:9px;background:var(--white);color:var(--ink); }

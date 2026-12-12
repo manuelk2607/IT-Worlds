@@ -15,6 +15,7 @@ if(panel){
    login.href=worldsLoginHref(locale,destination);
    if(status.enabled&&status.authenticated){
     login.hidden=true;
+    panel.querySelector<HTMLAnchorElement>('[data-worlds-manage]')!.hidden=false;
     if(status.accountState==='LINKED'&&destination)location.replace(destination);
     panel.querySelector<HTMLElement>('[data-worlds-message]')!.textContent=status.accountState==='LINKED'
      ?t('Du bist mit deinem verknüpften IT-Worlds-Account angemeldet.','You are signed in to your linked IT-Worlds account.')
